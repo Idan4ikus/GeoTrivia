@@ -1,0 +1,56 @@
+BEGIN TRANSACTION;
+CREATE TABLE IF NOT EXISTS "QUESTIONS" (
+	"Id"	INTEGER NOT NULL UNIQUE,
+	"Type"	TEXT,
+	"Question"	TEXT NOT NULL,
+	"Answers"	TEXT NOT NULL,
+	"Correct_Answer"	INTEGER NOT NULL,
+	PRIMARY KEY("Id" AUTOINCREMENT)
+);
+CREATE TABLE IF NOT EXISTS "Q_LOG" (
+	"Id"	INTEGER NOT NULL UNIQUE,
+	"UserName"	TEXT NOT NULL,
+	"QuestionID"	INTEGER,
+	"Answer_Time"	INTEGER NOT NULL,
+	"Correct"	INTEGER NOT NULL,
+	"Score"	INTEGER NOT NULL,
+	PRIMARY KEY("Id" AUTOINCREMENT),
+	FOREIGN KEY("QuestionID") REFERENCES "QUESTIONS",
+	FOREIGN KEY("UserName") REFERENCES "USERS"("Username")
+);
+CREATE TABLE IF NOT EXISTS "USERS" (
+	"Id"	INTEGER NOT NULL,
+	"Username"	TEXT NOT NULL UNIQUE,
+	"Password"	TEXT NOT NULL,
+	"Email"	TEXT NOT NULL UNIQUE,
+	"Address"	TEXT,
+	"Phone"	TEXT,
+	"DateOfBirth"	TEXT,
+	PRIMARY KEY("Id" AUTOINCREMENT)
+);
+CREATE VIEW "Q_STATISTICS" AS
+SELECT
+    ROW_NUMBER() OVER (ORDER BY q.Id) AS QStat_Id,
+    q.Id AS Q_Id,
+    SUM(CASE WHEN l.Correct = 1 THEN 1 ELSE 0 END) AS Correct,
+    SUM(CASE WHEN l.Correct = 0 THEN 1 ELSE 0 END) AS Wrong,
+    IFNULL(AVG(l.Answer_Time), 0) AS AvgAnswerTime,
+    IFNULL(AVG(l.Score), 0) AS AvgScore,
+    IFNULL(AVG(CASE WHEN l.Correct = 1 THEN l.Answer_Time END), 0) AS AvgCorrectTime
+FROM QUESTIONS q
+LEFT JOIN Q_LOG l ON q.Id = l.QuestionID
+GROUP BY q.Id;
+CREATE VIEW "U_STATISTICS" AS
+SELECT
+	ROW_NUMBER() OVER (ORDER BY u.Username) AS UStat_Id,
+    u.Username AS UserName,
+    SUM(CASE WHEN l.Correct = 1 THEN 1 ELSE 0 END) AS Correct,
+    SUM(CASE WHEN l.Correct = 0 THEN 1 ELSE 0 END) AS Wrong,
+    COUNT(l.Id) AS TotalAnswers,
+    IFNULL(AVG(l.Answer_Time), 0) AS AvgAnswerTime,
+    IFNULL(AVG(l.Score), 0) AS AvgScore,
+    IFNULL(AVG(CASE WHEN l.Correct = 1 THEN l.Answer_Time END), 0) AS AvgCorrectTime
+FROM USERS u
+LEFT JOIN Q_LOG l ON u.Username = l.UserName
+GROUP BY u.Username;
+COMMIT;
